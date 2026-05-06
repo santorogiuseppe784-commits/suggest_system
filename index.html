@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>B站视频智能推荐系统</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            background: linear-gradient(135deg, #00a8b3 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            color: #fff;
+            padding: 20px;
+        }
+        .container { max-width: 900px; margin: 0 auto; }
+        h1 {
+            text-align: center;
+            font-size: 2rem;
+            margin-bottom: 30px;
+            color: #00d4ff;
+            text-shadow: 0 0 10px #00d4ff;
+        }
+        .step { display: none; }
+        .step.active { display: block; }
+        
+        .category-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+            gap: 10px;
+            margin: 20px 0;
+        }
+        .category-btn {
+            background: rgba(0, 212, 255, 0.15);
+            border: 2px solid #00d4ff;
+            color: #fff;
+            padding: 12px 8px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-align: center;
+            font-size: 0.85rem;
+        }
+        .category-btn:hover { background: rgba(0, 212, 255, 0.3); }
+        .category-btn.selected { background: #00d4ff; color: #000; font-weight: bold; }
+        
+        .question-box {
+            background: rgba(255,255,255,0.08);
+            border-radius: 12px;
+            padding: 25px;
+            margin-bottom: 20px;
+        }
+        .question-title {
+            font-size: 1.2rem;
+            margin-bottom: 20px;
+            color: #00d4ff;
+            font-weight: 500;
+        }
+        .question-subtitle {
+            font-size: 0.9rem;
+            color: #888;
+            margin-bottom: 15px;
+        }
+        .options { display: flex; flex-direction: column; gap: 12px; }
+        .option-btn {
+            background: rgba(255,255,255,0.05);
+            border: 2px solid transparent;
+            color: #ccc;
+            padding: 14px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-align: left;
+            font-size: 1rem;
+        }
+        .option-btn:hover { background: rgba(0,212,255,0.15); border-color: #00d4ff; }
+        .option-btn.selected { border-color: #00ff88; background: rgba(0, 255, 136, 0.2); color: #fff; }
+        
+        .nav-btns {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 30px;
+        }
+        .btn {
+            background: linear-gradient(135deg, #00d4ff, #00a8b3);
+            color: #000;
+            border: none;
+            padding: 14px 35px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1rem;
+            font-weight: bold;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .btn:hover { transform: scale(1.05); box-shadow: 0 0 20px rgba(0,212,255,0.5); }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        
+        .video-list { display: flex; flex-direction: column; gap: 15px; }
+        .video-card {
+            background: rgba(255,255,255,0.08);
+            border-radius: 12px;
+            padding: 18px;
+            display: flex;
+            gap: 15px;
+            transition: all 0.3s;
+            border-left: 4px solid #00d4ff;
+        }
+        .video-card:hover { transform: translateX(10px); background: rgba(255,255,255,0.12); }
+        .video-rank {
+            font-size: 1.8rem;
+            font-weight: bold;
+            color: #00d4ff;
+            min-width: 45px;
+            text-align: center;
+        }
+        .video-info { flex: 1; }
+        .video-title {
+            font-size: 1.05rem;
+            margin-bottom: 10px;
+            color: #fff;
+            text-decoration: none;
+            display: block;
+            line-height: 1.4;
+        }
+        .video-title:hover { color: #00d4ff; }
+        .video-meta {
+            font-size: 0.85rem;
+            color: #888;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-top: 8px;
+        }
+        .video-stats span { margin-right: 12px; }
+        .category-tag {
+            display: inline-block;
+            background: rgba(0,212,255,0.25);
+            padding: 3px 10px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            color: #00d4ff;
+            margin-right: 12px;
+        }
+        .progress-bar {
+            width: 100%;
+            height: 6px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 3px;
+            margin-bottom: 25px;
+            overflow: hidden;
+        }
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #00d4ff, #00ff88);
+            border-radius: 3px;
+            transition: width 0.4s ease;
+        }
+        .step-indicator {
+            text-align: center;
+            margin-bottom: 20px;
+            color: #888;
+            font-size: 0.9rem;
+        }
+        .result-header {
+            background: rgba(0,212,255,0.15);
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎬 B站视频智能推荐系统</h1>
+        <div class="progress-bar"><div class="progress-fill" id="progress" style="width: 10%;"></div></div>
+        <div class="step-indicator" id="stepIndicator">第 1 步：选择感兴趣分区</div>
+        
+        <!-- Step 1: 选择分区 -->
+        <div class="step active" id="step1">
+            <div class="question-box">
+                <div class="question-title">📌 第一步：选择你感兴趣的分区（可多选）</div>
+                <div class="category-grid" id="categoryGrid"></div>
+            </div>
+            <div class="nav-btns">
+                <div></div>
+                <button class="btn" onclick="nextStep(2)">下一步 →</button>
+            </div>
+        </div>
+        
+        <!-- Step 2-11: 10道多选题 -->
+        <div class="step" id="step2">
+            <div class="question-box">
+                <div class="question-title">Q1: 你更喜欢哪种类型的视频内容？（可多选）</div>
+                <div class="options">
+                    <div class="option-btn" data-value="1" onclick="toggleOption(this, 0)">😂 搞笑娱乐 - 轻松一笑释放压力</div>
+                    <div class="option-btn" data-value="2" onclick="toggleOption(this, 0)">📚 知识学习 - 涨姿势get新技能</div>
+                    <div class="option-btn" data-value="3" onclick="toggleOption(this, 0)">💕 情感共鸣 - 触动心灵的内容</div>
+                    <div class="option-btn" data-value="4" onclick="toggleOption(this, 0)">🎨 视觉享受 - 精美制作与特效</div>
+                    <div class="option-btn" data-value="0" onclick="toggleOption(this, 0)">🤔 不确定 - 都可以看看</div>
+                </div>
+            </div>
+            <div class="nav-btns"><button class="btn" onclick="prevStep(1)">← 上一步</button><button class="btn" onclick="nextStep(3)">下一步 →</button></div>
+        </div>
+        
+        <div class="step" id="step3">
+            <div class="question-box">
+                <div class="question-title">Q2: 你看视频更在意什么数据？（可多选）</div>
+                <div class="options">
+                    <div class="option-btn" data-value="1" onclick="toggleOption(this, 1)">👁️ 播放量高 - 大家都爱看</div>
+                    <div class="option-btn" data-value="2" onclick="toggleOption(this, 1)">👍 点赞投币多 - 质量有保障</div>
+                    <div class="option-btn" data-value="3" onclick="toggleOption(this, 1)">⭐ 收藏数多 - 值得回看</div>
+                    <div class="option-btn" data-value="4" onclick="toggleOption(this, 1)">💬 弹幕评论多 - 互动热闹</div>
+                    <div class="option-btn" data-value="0" onclick="toggleOption(this, 1)">🤔 不确定 - 无所谓</div>
+                </div>
+            </div>
+            <div class="nav-btns"><button class="btn" onclick="prevStep(2)">← 上一步</button><button class="btn" onclick="nextStep(4)">下一步 →</button></div>
+        </div>
+        
+        <div class="step" id="step4">
+            <div class="question-box">
+                <div class="question-title">Q3: 你喜欢多长的视频？（可多选）</div>
+                <div class="options">
+                    <div class="option-btn" data-value="1" onclick="toggleOption(this, 2)">⚡ 短视频 - 1-3分钟快速浏览</div>
+                    <div class="option-btn" data-value="2" onclick="toggleOption(this, 2)">⏱️ 中视频 - 5-15分钟适中</div>
+                    <div class="option-btn" data-value="3" onclick="toggleOption(this, 2)">🎬 长视频 - 15分钟以上深度内容</div>
+                    <div class="option-btn" data-value="4" onclick="toggleOption(this, 2)">🎯 都可以 - 来者不拒</div>
+                    <div class="option-btn" data-value="0" onclick="toggleOption(this, 2)">🤔 不确定 - 取决于内容</div>
+                </div>
+            </div>
+            <div class="nav-btns"><button class="btn" onclick="prevStep(3)">← 上一步</button><button class="btn" onclick="nextStep(5)">下一步 →</button></div>
+        </div>
+        
+        <div class="step" id="step5">
+            <div class="question-box">
+                <div class="question-title">Q4: 你喜欢什么时段的视频？（可多选）</div>
+                <div class="options">
+                    <div class="option-btn" data-value="1" onclick="toggleOption(this, 3)">🆕 新番速递 - 最新最热门的</div>
+                    <div class="option-btn" data-value="2" onclick="toggleOption(this, 3)">📼 经典老番 - 经过时间检验的</div>
+                    <div class="option-btn" data-value="3" onclick="toggleOption(this, 3)">🎯 无所谓 - 内容好就行</div>
+                    <div class="option-btn" data-value="0" onclick="toggleOption(this, 3)">🤔 不确定</div>
+                </div>
+            </div>
+            <div class="nav-btns"><button class="btn" onclick="prevStep(4)">← 上一步</button><button class="btn" onclick="nextStep(6)">下一步 →</button></div>
+        </div>
+        
+        <div class="step" id="step6">
+            <div class="question-box">
+                <div class="question-title">Q5: 你更喜欢哪种创作者？（可多选）</div>
+                <div class="options">
+                    <div class="option-btn" data-value="1" onclick="toggleOption(this, 4)">⭐ 大UP主 - 粉丝多制作精良</div>
+                    <div class="option-btn" data-value="2" onclick="toggleOption(this, 4)">📈 中UP主 - 质量稳定</div>
+                    <div class="option-btn" data-value="3" onclick="toggleOption(this, 4)">🌟 新人UP主 - 充满创意</div>
+                    <div class="option-btn" data-value="0" onclick="toggleOption(this, 4)">🤔 不确定 - 看内容不看人</div>
+                </div>
+            </div>
+            <div class="nav-btns"><button class="btn" onclick="prevStep(5)">← 上一步</button><button class="btn" onclick="nextStep(7)">下一步 →</button></div>
+        </div>
+        
+        <div class="step" id="step7">
+            <div class="question-box">
+                <div class="question-title">Q6: 你更喜欢哪种风格？（可多选）</div>
+                <div class="options">
+                    <div class="option-btn" data-value="1" onclick="toggleOption(this, 5)">📖 剧情向 - 有故事有情节</div>
+                    <div class="option-btn" data-value="2" onclick="toggleOption(this, 5)">🔧 技术向 - 展示硬实力</div>
+                    <div class="option-btn" data-value="3" onclick="toggleOption(this, 5)">💖 情感向 - 引起共鸣</div>
+                    <div class="option-btn" data-value="4" onclick="toggleOption(this, 5)">🎮 娱乐向 - 纯放松解压</div>
+                    <div class="option-btn" data-value="0" onclick="toggleOption(this, 5)">🤔 不确定 - 看情况</div>
+                </div>
+            </div>
+            <div class="nav-btns"><button class="btn" onclick="prevStep(6)">← 上一步</button><button class="btn" onclick="nextStep(8)">下一步 →</button></div>
+        </div>
+        
+        <div class="step" id="step8">
+            <div class="question-box">
+                <div class="question-title">Q7: 你更喜欢什么题材？（可多选）</div>
+                <div class="options">
+                    <div class="option-btn" data-value="1" onclick="toggleOption(this, 6)">🎮 游戏相关 - 游戏实况攻略</div>
+                    <div class="option-btn" data-value="2" onclick="toggleOption(this, 6)">🎌 动画漫画 - ACG相关内容</div>
+                    <div class="option-btn" data-value="3" onclick="toggleOption(this, 6)">🏠 生活日常 - 真实接地气</div>
+                    <div class="option-btn" data-value="4" onclick="toggleOption(this, 6)">💻 知识科技 - 科技数码学习</div>
+                    <div class="option-btn" data-value="0" onclick="toggleOption(this, 6)">🤔 不确定</div>
+                </div>
+            </div>
+            <div class="nav-btns"><button class="btn" onclick="prevStep(7)">← 上一步</button><button class="btn" onclick="nextStep(9)">下一步 →</button></div>
+        </div>
+        
+        <div class="step" id="step9">
+            <div class="question-box">
+                <div class="question-title">Q8: 你更看重视频的什么？（可多选）</div>
+                <div class="options">
+                    <div class="option-btn" data-value="1" onclick="toggleOption(this, 7)">💡 创意程度 - 想法独特</div>
+                    <div class="option-btn" data-value="2" onclick="toggleOption(this, 7)">🎥 制作水平 - 画面精良</div>
+                    <div class="option-btn" data-value="3" onclick="toggleOption(this, 7)">📝 内容价值 - 有用有收获</div>
+                    <div class="option-btn" data-value="4" onclick="toggleOption(this, 7)">😊 情绪价值 - 开心感动</div>
+                    <div class="option-btn" data-value="0" onclick="toggleOption(this, 7)">🤔 不确定 - 都重要</div>
+                </div>
+            </div>
+            <div class="nav-btns"><button class="btn" onclick="prevStep(8)">← 上一步</button><button class="btn" onclick="nextStep(10)">下一步 →</button></div>
+        </div>
+        
+        <div class="step" id="step10">
+            <div class="question-box">
+                <div class="question-title">Q9: 你更喜欢什么节奏？（可多选）</div>
+                <div class="options">
+                    <div class="option-btn" data-value="1" onclick="toggleOption(this, 8)">🚀 快节奏 - 信息密度高</div>
+                    <div class="option-btn" data-value="2" onclick="toggleOption(this, 8)">🌊 慢节奏 - 轻松舒缓</div>
+                    <div class="option-btn" data-value="3" onclick="toggleOption(this, 8)">🎢 张弛有度 - 恰到好处</div>
+                    <div class="option-btn" data-value="0" onclick="toggleOption(this, 8)">🤔 不确定</div>
+                </div>
+            </div>
+            <div class="nav-btns"><button class="btn" onclick="prevStep(9)">← 上一步</button><button class="btn" onclick="nextStep(11)">下一步 →</button></div>
+        </div>
+        
+        <div class="step" id="step11">
+            <div class="question-box">
+                <div class="question-title">Q10: 你对弹幕互动的看法？（可多选）</div>
+                <div class="options">
+                    <div class="option-btn" data-value="1" onclick="toggleOption(this, 9)">💬 必须有弹幕 - 热闹有趣</div>
+                    <div class="option-btn" data-value="2" onclick="toggleOption(this, 9)">😐 无所谓 - 有没有都看</div>
+                    <div class="option-btn" data-value="3" onclick="toggleOption(this, 9)">🔇 最好没有 - 安静看内容</div>
+                    <div class="option-btn" data-value="0" onclick="toggleOption(this, 9)">🤔 不确定</div>
+                </div>
+            </div>
+            <div class="nav-btns"><button class="btn" onclick="prevStep(10)">← 上一步</button><button class="btn" onclick="showRecommendations()">🎯 生成推荐</button></div>
+        </div>
+        
+        <!-- Step 12: 推荐结果 -->
+        <div class="step" id="step12">
+            <div class="result-header">
+                <div class="question-title">🎉 为你推荐的视频</div>
+                <p style="color:#888;margin-top:10px;">基于你的偏好分析，共推荐 <span id="recCount">10</span> 个视频</p>
+            </div>
+            <div class="video-list" id="videoList"></div>
+            <div class="nav-btns" style="justify-content:center;"><button class="btn" onclick="restart()">🔄 重新测试</button></div>
+        </div>
+    </div>
+
+    <script>
+        const categories = [
+            'MAD·AMV', 'MMD·3D', '宅舞', '三次元舞蹈', '同人·手书', '国产原创相关', '动画', '动画杂谈',
+            '手机游戏', '网络游戏', '单机游戏', '电子竞技', '音乐', '音乐现场', '音乐视频',
+            '演奏', '翻唱', 'VOCALOID·UTAU', '原创音乐', '吹水', '日常', '手工', '绘画',
+            '明星', 'Korea相关', '影视', '影视杂谈', '影视配音', '时尚', '美妆', '服饰',
+            'cosplay', '人文历史', '科学科普', '社科人文', '校园生活', '运动',
+            '汽车', '机械', '科技', '数码', '极客DIY', '演讲·公开课', '野生技术协会',
+            '鬼畜调教', '音MAD', '人力VOCALOID', '生活', '运动健身',
+            '美食', '动物圈', '宠物', '三农', '亲子', '其他', '娱乐', '娱乐杂谈',
+            '影视', '游戏', '番剧', '国创', '舞蹈', '知识'
+        ];
+        
+        const videoData = [
+            { title: '宝青坊主的狐狸尾巴藏不住啦！《梨花舞》原创曲直拍版', bvid: 'BV1EC9oBZEF9', up: '紫嘉儿', category: '国风舞蹈', views: 6409881, likes: 551464, coins: 16287, favorites: 85413, danmaku: 1760 },
+            { title: '华强买瓜，但是树上人特别多', bvid: 'BV19N9XBMEmu', up: '伊介书生', category: '鬼畜剧场', views: 3771246, likes: 262111, coins: 56281, favorites: 64286, danmaku: 4923 },
+            { title: '《崩坏：星穹铁道》2026星铁奇妙夜线上音乐演出官方录播完整版', bvid: 'BV16p9UBgEhT', up: '崩坏星穹铁道', category: '手机游戏', views: 2485622, likes: 168357, coins: 124903, favorites: 80052, danmaku: 132592 },
+            { title: '西⚡域⚡战⚡神⚡4', bvid: 'BV1T3RuBuEcZ', up: '洛温阿特金森', category: '鬼畜调教', views: 3662465, likes: 264179, coins: 22164, favorites: 53915, danmaku: 2859 },
+            { title: '梓渝"游"点意思2026巡回演唱会第一阶段纪录片', bvid: 'BV1t29vBjEcU', up: '梓渝工作室', category: '日常', views: 2054358, likes: 238697, coins: 122682, favorites: 83202, danmaku: 2708248 },
+            { title: '和AI玩猜历史人物游戏，又被它给耍了', bvid: 'BV1ebREBmEha', up: '混饭达人', category: '娱乐杂谈', views: 3326636, likes: 280238, coins: 9467, favorites: 26144, danmaku: 2619 },
+            { title: '不会写作业的请到主任办公室', bvid: 'BV1k39YBaEgj', up: '脱缰凯Kk', category: '小剧场', views: 3211248, likes: 222409, coins: 11021, favorites: 25076, danmaku: 4667 },
+            { title: '我判断不了这个方块的虚实，你也证明不了你付出的是真心', bvid: 'BV1yX9ZB6Etk', up: 'fffzzww', category: '单机游戏', views: 2138724, likes: 332414, coins: 96338, favorites: 58481, danmaku: 967 },
+            { title: '这是什么马？？', bvid: 'BV1BM9fB8Eds', up: '老番茄', category: '单机游戏', views: 3473934, likes: 205239, coins: 60782, favorites: 69028, danmaku: 11352 },
+            { title: '嘉豪与翻版紫薯精的相亲历险记', bvid: 'BV1Qd9eBnEC4', up: '陈嘉伦整个路人', category: '搞笑', views: 3316503, likes: 206128, coins: 5804, favorites: 24019, danmaku: 4241 },
+            { title: '【动物配���】2026年一季度精选合集', bvid: 'BV1adR7BgEy1', up: 'Coulson不讲李', category: '动物二创', views: 3308813, likes: 194601, coins: 7160, favorites: 27874, danmaku: 604 },
+            { title: '看到脏东西了啊啊！2025年度新番打脸大总结！', bvid: 'BV1YERYBDEnu', up: '泛式', category: '动漫杂谈', views: 1046554, likes: 113273, coins: 82089, favorites: 31632, danmaku: 7567 },
+            { title: '「无敌少侠」以爱推至500年', bvid: 'BV14C9YB6EKT', up: '望穿秋水145', category: 'MAD·AMV', views: 1973732, likes: 222238, coins: 139597, favorites: 112034, danmaku: 7111 },
+            { title: '衰老是什么感觉？', bvid: 'BV1GrRFBoEko', up: '阿廖沙别害怕_', category: '搞笑', views: 1786755, likes: 169328, coins: 16563, favorites: 26031, danmaku: 927 },
+            { title: '486不是罪过', bvid: 'BV1fWRTBHEx1', up: '真誠最高', category: 'MAD·AMV', views: 1627161, likes: 229211, coins: 28225, favorites: 129743, danmaku: 216 },
+            { title: '英国衰弱的不像话了', bvid: 'BV1jB9XB1EeZ', up: '燕三婴婴', category: '人文历史', views: 2454626, likes: 129157, coins: 28811, favorites: 19177, danmaku: 11285 },
+            { title: '当你不小心进入了黑乌龟...', bvid: 'BV1j2RMBxEdS', up: '小博博三角洲行动', category: '网络游戏', views: 2874221, likes: 158458, coins: 3865, favorites: 26495, danmaku: 805 },
+            { title: '《无实物表演》', bvid: 'BV1NhRMBiEcy', up: '酸奶煎个蛋', category: '鬼畜剧场', views: 6130144, likes: 205656, coins: 28331, favorites: 49168, danmaku: 3554 },
+            { title: '盘腿抱柱子后续来了 千万别不信邪', bvid: 'BV1tXRVBdEUW', up: '张离谱Dreams', category: '搞笑', views: 3554894, likes: 259487, coins: 7057, favorites: 56334, danmaku: 1938 },
+            { title: '《鸣潮》过场动画 | 人类的"心脏"', bvid: 'BV1RoRgBxEjh', up: '鸣潮', category: '手机游戏', views: 888748, likes: 78947, coins: 57930, favorites: 24118, danmaku: 8820 },
+            { title: '❤️这么可爱真是抱歉！meme/传说之下', bvid: 'BV1HKRGBgEnm', up: '麦克欣Maxin', category: '同人·手书', views: 1447943, likes: 278502, coins: 56983, favorites: 124523, danmaku: 687 },
+            { title: '早安大森林', bvid: 'BV1FGo7BtEry', up: '魔人周干', category: '日常', views: 4794671, likes: 535315, coins: 6070, favorites: 49025, danmaku: 836 },
+            { title: '生活小妙招 如何巧开麻袋 编织袋', bvid: 'BV1WwR5BSEo2', up: '天哥爱生活', category: '野生技能协会', views: 4460433, likes: 188221, coins: 8674, favorites: 94990, danmaku: 728 },
+            { title: '悠 悠 居 合 斩', bvid: 'BV1MP9ZB5EzV', up: '悠悠球琛总', category: '搞笑', views: 3729049, likes: 277144, coins: 5357, favorites: 11789, danmaku: 463 },
+            { title: '《华佗再世》', bvid: 'BV1qJRNBjED1', up: '伤心欲茄222', category: '搞笑', views: 2460946, likes: 232953, coins: 4877, favorites: 13814, danmaku: 1514 },
+            { title: '犁田', bvid: 'BV1GeREB5ErY', up: '勇锅奶糖', category: '三农', views: 1815918, likes: 151710, coins: 7922, favorites: 12151, danmaku: 2000 },
+            { title: '黑白无常的上班迟到日常vlog', bvid: 'BV11GRuBqEiX', up: 'istupidpig', category: '日常', views: 950851, likes: 132000, coins: 74652, favorites: 35911, danmaku: 1423 },
+            { title: '⚡️又看一天萝����️但是碧蓝档案', bvid: 'BV1eU9RB2EnQ', up: '小智乃敲可爱', category: '小剧场', views: 1182600, likes: 192584, coins: 10156, favorites: 70308, danmaku: 438 },
+            { title: '我把一整家蜜雪冰城搬空了', bvid: 'BV1ZsRTBDEYX', up: '赵温豪', category: '日常', views: 2506601, likes: 213651, coins: 86970, favorites: 36036, danmaku: 4080 }
+        ];
+        
+        let selectedCategories = [];
+        let answers = [[], [], [], [], [], [], [], [], [], [], []];  // 每题是多选题，数组存储
+        
+        function initCategories() {
+            const grid = document.getElementById('categoryGrid');
+            const uniqCats = [...new Set(categories)].slice(0, 32);
+            uniqCats.forEach(cat => {
+                const btn = document.createElement('div');
+                btn.className = 'category-btn';
+                btn.textContent = cat;
+                btn.onclick = () => toggleCategory(btn, cat);
+                grid.appendChild(btn);
+            });
+        }
+        
+        function toggleCategory(btn, cat) {
+            if (selectedCategories.includes(cat)) {
+                selectedCategories = selectedCategories.filter(c => c !== cat);
+                btn.classList.remove('selected');
+            } else {
+                selectedCategories.push(cat);
+                btn.classList.add('selected');
+            }
+        }
+        
+        // 多选切换
+        function toggleOption(btn, qIndex) {
+            const value = btn.dataset.value;
+            const qAnswers = answers[qIndex];
+            
+            if (qAnswers.includes(value)) {
+                const idx = qAnswers.indexOf(value);
+                qAnswers.splice(idx, 1);
+                btn.classList.remove('selected');
+            } else {
+                qAnswers.push(value);
+                btn.classList.add('selected');
+            }
+        }
+        
+        function nextStep(step) {
+            if (step === 2 && selectedCategories.length === 0) {
+                alert('请至少选择一个你感兴趣的分区！');
+                return;
+            }
+            document.querySelectorAll('.step').forEach(s => s.classList.remove('active'));
+            document.getElementById('step' + step).classList.add('active');
+            document.getElementById('progress').style.width = (step * 8.33) + '%';
+            document.getElementById('stepIndicator').textContent = '第 ' + step + ' 步 / 共11步';
+        }
+        
+        function prevStep(step) {
+            document.querySelectorAll('.step').forEach(s => s.classList.remove('active'));
+            document.getElementById('step' + step).classList.add('active');
+            document.getElementById('progress').style.width = (step * 8.33) + '%';
+            document.getElementById('stepIndicator').textContent = '第 ' + step + ' 步 / 共11步';
+        }
+        
+        function restart() {
+            selectedCategories = [];
+            answers = [[], [], [], [], [], [], [], [], [], [], [], [], []];
+            document.querySelectorAll('.category-btn').forEach(b => b.classList.remove('selected'));
+            document.querySelectorAll('.option-btn').forEach(b => b.classList.remove('selected'));
+            nextStep(1);
+        }
+        
+        function calculateScore(video) {
+            let score = 0;
+            const cat = video.category;
+            
+            // 1. 分区匹配
+            if (selectedCategories.some(sc => cat.includes(sc) || sc.includes(cat))) {
+                score += 5000;
+            }
+            
+            // 2. Q1: 内容类型偏好（多选）
+            const q1 = answers[0];
+            if (q1.includes('1') && (cat.includes('搞笑') || cat.includes('娱乐'))) score += 1000;
+            if (q1.includes('2') && (cat.includes('知识') || cat.includes('科技'))) score += 1000;
+            if (q1.includes('3') && (cat.includes('日常') || cat.includes('生活'))) score += 1000;
+            if (q1.includes('4') && (cat.includes('MAD') || cat.includes('MMD') || cat.includes('舞蹈'))) score += 1000;
+            if (q1.includes('0')) score += 200; // 不确定选项给基础分数
+            if (q1.length === 0) score += 200;
+            
+            // 3. Q2: 数据偏好（多选）
+            const q2 = answers[1];
+            if (q2.includes('1')) score += video.views * 0.0002;
+            if (q2.includes('2')) score += (video.likes + video.coins) * 0.002;
+            if (q2.includes('3')) score += video.favorites * 0.005;
+            if (q2.includes('4')) score += video.danmaku * 0.02;
+            if (q2.includes('0')) score += video.views * 0.0001;
+            if (q2.length === 0) score += video.views * 0.0001;
+            
+            // 4. Q6: 风格偏好（多选）
+            const q6 = answers[5];
+            if (q6.includes('1') && (cat.includes('剧情') || cat.includes('剧场'))) score += 500;
+            if (q6.includes('2') && (cat.includes('技术') || cat.includes('教程'))) score += 500;
+            if (q6.includes('3') && (cat.includes('日常') || cat.includes('情感'))) score += 500;
+            if (q6.includes('4') && (cat.includes('搞笑') || cat.includes('娱乐'))) score += 500;
+            if (q6.includes('0')) score += 100;
+            if (q6.length === 0) score += 100;
+            
+            // 5. Q7: 题材偏好（多选）
+            const q7 = answers[6];
+            if (q7.includes('1') && cat.includes('游戏')) score += 800;
+            if (q7.includes('2') && cat.includes('动画')) score += 800;
+            if (q7.includes('3') && cat.includes('日常')) score += 800;
+            if (q7.includes('4') && (cat.includes('科技') || cat.includes('数码'))) score += 800;
+            if (q7.includes('0')) score += 100;
+            if (q7.length === 0) score += 100;
+            
+            // 6. Q10: 弹幕偏好（多选）
+            const q10 = answers[9];
+            if (q10.includes('1')) score += video.danmaku * 0.01;
+            if (q10.includes('3')) score -= video.danmaku * 0.005;
+            if (q10.includes('0')) score += 50;
+            if (q10.length === 0) score += 50;
+            
+            // 7. 基础热度
+            score += video.views * 0.0001;
+            score += video.likes * 0.001;
+            score += video.coins * 0.002;
+            score += video.favorites * 0.003;
+            
+            return score;
+        }
+        
+        function showRecommendations() {
+            const scored = videoData.map(v => ({ ...v, score: calculateScore(v) }));
+            scored.sort((a, b) => b.score - a.score);
+            const top10 = scored.slice(0, 10);
+            
+            const list = document.getElementById('videoList');
+            list.innerHTML = '';
+            document.getElementById('recCount').textContent = top10.length;
+            
+            top10.forEach((video, index) => {
+                const card = document.createElement('div');
+                card.className = 'video-card';
+                card.innerHTML = `
+                    <div class="video-rank">${index + 1}</div>
+                    <div class="video-info">
+                        <a class="video-title" href="https://www.bilibili.com/video/${video.bvid}" target="_blank">${video.title}</a>
+                        <div class="video-stats">
+                            <span class="category-tag">${video.category}</span>
+                            <span>UP: ${video.up}</span>
+                        </div>
+                        <div class="video-meta">
+                            <span>👁️ ${formatNum(video.views)}</span>
+                            <span>👍 ${formatNum(video.likes)}</span>
+                            <span>🪙 ${formatNum(video.coins)}</span>
+                            <span>⭐ ${formatNum(video.favorites)}</span>
+                        </div>
+                    </div>
+                `;
+                list.appendChild(card);
+            });
+            
+            document.querySelectorAll('.step').forEach(s => s.classList.remove('active'));
+            document.getElementById('step12').classList.add('active');
+            document.getElementById('progress').style.width = '100%';
+            document.getElementById('stepIndicator').textContent = '推荐完成！';
+        }
+        
+        function formatNum(n) {
+            if (n >= 10000) return (n/10000).toFixed(1) + '万';
+            if (n >= 1000) return (n/1000).toFixed(1) + 'k';
+            return n;
+        }
+        
+        initCategories();
+    </script>
+</body>
+</html>
